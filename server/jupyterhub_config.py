@@ -1,9 +1,6 @@
 from oauthenticator.github import GitHubOAuthenticator
 import systemdspawner
 import os, subprocess, sys
-import pandas as pd
-import boto3
-from io import StringIO
 
 # Configuration file for jupyterhub.
 c = get_config()  #noqa
@@ -13,70 +10,66 @@ c.ConfigurableHTTPProxy.command = '/opt/conda/envs/netbooks/bin/configurable-htt
 # OAuth callback URL (must come before authenticator_class so subclass picks it up)
 c.GithubOAuthenticator.oauth_callback_url = 'https://netbooks.networkmedicine.org/hub/oauth_callback'
 
-# --- S3-cached allowed_users patch (replaces the eager S3 fetch above) ---
-from oauthenticator.github import LocalGitHubOAuthenticator
-import time
-from io import StringIO
-import pandas as pd
-import boto3
+# --- Allow-list: GitHub usernames in a local CSV file ---
+# One username per line under a "users" header; edit it with
+# add_netbooks_user.sh. The file is re-read whenever it changes, so adding
+# or removing a user needs no hub restart.
+import csv
 
-class S3CachedLocalGitHubOAuthenticator(LocalGitHubOAuthenticator):
-    """LocalGitHubOAuthenticator that refreshes allowed_users from S3 with a TTL.
+ALLOWED_USERS_FILE = "/etc/jupyterhub/netbooks_allowed_users.csv"
 
-    Lets the admin update s3://netzoo/netbooks/netbooks_allowed_users.csv
-    and have new users picked up within `_allowed_ttl_s` seconds, without
-    restarting the hub.
+
+class FileAllowListGitHubOAuthenticator(GitHubOAuthenticator):
+    """GitHub login limited to the users listed in ALLOWED_USERS_FILE.
+
+    Deliberately not a LocalAuthenticator: SystemdSpawner.dynamic_users means
+    users have no Linux account, and LocalAuthenticator.add_user rejects
+    anyone without one (delete_invalid_users then drops them on restart).
     """
-    _allowed_cache = {"ts": 0.0, "users": set()}
-    _allowed_ttl_s = 300  # 5 minutes
-    _s3_bucket = "netzoo"
-    _s3_key = "netbooks/netbooks_allowed_users.csv"
+
+    _allowed_cache = {"mtime": None, "users": set()}
 
     def _refresh_allowed(self):
-        now = time.time()
         cache = self._allowed_cache
-        if now - cache["ts"] < self._allowed_ttl_s and cache["users"]:
-            return cache["users"]
         try:
-            body = (
-                boto3.client("s3")
-                .get_object(Bucket=self._s3_bucket, Key=self._s3_key)["Body"]
-                .read()
-                .decode("utf-8")
-            )
-            df = pd.read_csv(StringIO(body), sep=",")
-            users = set(df.users.dropna().astype(str).str.strip())
+            mtime = os.stat(ALLOWED_USERS_FILE).st_mtime
+            if mtime == cache["mtime"]:
+                return cache["users"]
+            with open(ALLOWED_USERS_FILE, newline="", encoding="utf-8-sig") as f:
+                names = [row[0].strip() for row in csv.reader(f) if row and row[0].strip()]
+            if names and names[0].lower() == "users":
+                names = names[1:]
+            # check_allowed receives the normalized (lowercased) username
+            users = {self.normalize_username(n) for n in names}
         except Exception as exc:  # noqa: BLE001
             self.log.warning(
-                "S3 allowlist refresh failed (%s); keeping cached %d users",
+                "Allow-list read failed (%s); keeping %d cached users",
                 exc, len(cache["users"]),
             )
             return cache["users"]
-        cache["ts"] = now
+        cache["mtime"] = mtime
         cache["users"] = users
-        self.log.info("Refreshed allowed_users from S3: %d users", len(users))
+        self.log.info("Loaded %d allowed users from %s", len(users), ALLOWED_USERS_FILE)
         return users
 
     async def check_allowed(self, username, auth_model):
-        # Admins always pass
         if username in (self.admin_users or set()):
             return True
-        allowed = self._refresh_allowed()
-        # Match the previous behavior: only members of the CSV may log in
-        return username in allowed
+        return username in self._refresh_allowed()
 
-c.JupyterHub.authenticator_class = S3CachedLocalGitHubOAuthenticator
-# Seed allowed_users from S3 once at startup so the admin UI shows them,
-# but real enforcement happens in check_allowed (which re-reads on a TTL).
+
+c.JupyterHub.authenticator_class = FileAllowListGitHubOAuthenticator
+# Seeding allowed_users only populates the admin page and the login-page
+# count; check_allowed above makes the actual decision.
 try:
-    _seed = S3CachedLocalGitHubOAuthenticator()._refresh_allowed()
-    c.Authenticator.allowed_users = set(_seed)
-except Exception:
-    pass
-# --- end cached allowlist patch ---
+    _seed = FileAllowListGitHubOAuthenticator()._refresh_allowed()
+except Exception as exc:  # noqa: BLE001
+    print(f"allow-list seed failed: {exc}", file=sys.stderr)
+    _seed = set()
+c.Authenticator.allowed_users = set(_seed)
+c.JupyterHub.template_vars = {"user_count": len(_seed)}
+# --- end allow-list ---
 c.Authenticator.admin_users={'marouenbg','dkdeconti'}
-# Dropped 2026-05-19: SystemdSpawner.dynamic_users=True handles ephemeral users; no real Linux user needed.
-# c.LocalAuthenticator.create_system_users = True
 c.Authenticator.delete_invalid_users = True
 
 # Define spawner parameters

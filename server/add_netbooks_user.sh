@@ -1,6 +1,6 @@
 #!/bin/bash
-# Add (or remove) a GitHub user to the netbooks allow-list in S3.
-# Picked up by the jhub authenticator within 5 min — no restart needed.
+# Add or remove a GitHub user on the netbooks allow-list.
+# The hub re-reads the list whenever it changes, so there is no restart.
 #
 # Usage:
 #   add_netbooks_user.sh add <github-username>
@@ -9,50 +9,71 @@
 
 set -euo pipefail
 
-# Use ubuntu's AWS creds even when invoked via `sudo` (sudo strips HOME).
-export AWS_SHARED_CREDENTIALS_FILE="${AWS_SHARED_CREDENTIALS_FILE:-/home/ubuntu/.aws/credentials}"
-export AWS_CONFIG_FILE="${AWS_CONFIG_FILE:-/home/ubuntu/.aws/config}"
+LIST=/etc/jupyterhub/netbooks_allowed_users.csv
 
-BUCKET="netzoo"
-KEY="netbooks/netbooks_allowed_users.csv"
-S3="s3://$BUCKET/$KEY"
-TMP=$(mktemp)
-trap 'rm -f "$TMP"' EXIT
+# The list is root-owned, and the netbooks-add helpers call this over plain ssh.
+if [[ $EUID -ne 0 ]]; then
+  exec sudo -- "$0" "$@"
+fi
+
+[[ -f "$LIST" ]] || { echo "allow-list not found: $LIST"; exit 1; }
 
 action="${1:-help}"
 user="${2:-}"
 
+in_list() {
+  tail -n +2 "$LIST" | tr -d '\r' | grep -qixF -- "$1"
+}
+
+count() {
+  tail -n +2 "$LIST" | grep -c . || true
+}
+
+replace_list() {  # new contents on stdin; atomic so the hub never reads half a file
+  local tmp
+  tmp=$(mktemp "$LIST.XXXXXX")
+  cat > "$tmp"
+  chmod 644 "$tmp"
+  mv "$tmp" "$LIST"
+}
+
+exec 9>"$LIST.lock"
+flock 9
+
 case "$action" in
   add)
     [[ -z "$user" ]] && { echo "usage: $0 add <github-username>"; exit 2; }
-    aws s3 cp "$S3" "$TMP" >/dev/null
-    if grep -q -i "^$user\$" "$TMP"; then
+    if [[ ! "$user" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$ ]]; then
+      echo "not a valid GitHub username: $user"
+      exit 2
+    fi
+    if in_list "$user"; then
       echo "already in allow-list: $user"
       exit 0
     fi
-    # If the previous last line lacks a trailing newline, append one first.
-    if [[ -s "$TMP" ]] && [[ "$(tail -c 1 "$TMP" | od -An -c | tr -d ' ')" != $'\\n' ]]; then
-      printf '\n' >> "$TMP"
+    status=$(curl -s -o /dev/null -w '%{http_code}' -m 10 "https://api.github.com/users/$user" || true)
+    if [[ "$status" == "404" ]]; then
+      echo "no GitHub account named $user; nothing added"
+      exit 1
     fi
-    printf '%s\n' "$user" >> "$TMP"
-    aws s3 cp "$TMP" "$S3" >/dev/null
-    n=$(($(wc -l < "$TMP") - 1))
-    echo "added $user ($n users total). They can log in within ~5 min."
+    {
+      cat "$LIST"
+      if [[ -s "$LIST" && $(tail -c 1 "$LIST" | wc -l) -eq 0 ]]; then echo; fi
+      echo "$user"
+    } | replace_list
+    echo "added $user ($(count) users total). They can log in right away."
     ;;
   remove)
     [[ -z "$user" ]] && { echo "usage: $0 remove <github-username>"; exit 2; }
-    aws s3 cp "$S3" "$TMP" >/dev/null
-    if ! grep -q -i "^$user\$" "$TMP"; then
+    if ! in_list "$user"; then
       echo "not in allow-list: $user"
       exit 0
     fi
-    grep -v -i "^$user\$" "$TMP" > "$TMP.new" && mv "$TMP.new" "$TMP"
-    aws s3 cp "$TMP" "$S3" >/dev/null
-    echo "removed $user. Existing session may still work until next jhub restart."
+    { head -n 1 "$LIST"; tail -n +2 "$LIST" | tr -d '\r' | grep -vixF -- "$user" || true; } | replace_list
+    echo "removed $user ($(count) users total)."
     ;;
   list)
-    aws s3 cp "$S3" "$TMP" >/dev/null
-    tail -n +2 "$TMP" | sort
+    tail -n +2 "$LIST" | tr -d '\r' | grep . | sort -f || true
     ;;
   *)
     cat <<EOF
@@ -61,7 +82,7 @@ usage:
   $0 remove <github-username>  - remove user
   $0 list                      - list current users (sorted)
 
-Picked up by jupyterhub within 5 min via the S3-cached authenticator.
+The list is $LIST; the hub picks up changes on the next login.
 EOF
     exit 2
     ;;

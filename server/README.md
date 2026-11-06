@@ -31,7 +31,7 @@ sudo systemctl status jupyterhub
 sudo systemctl restart jupyterhub
 sudo journalctl -u jupyterhub -f          # live logs
 
-# Add a GitHub user to the allow-list (S3-backed CSV; picked up within 5 min)
+# Add a GitHub user to the allow-list (applies on their next login)
 add_netbooks_user.sh add <github-username>
 add_netbooks_user.sh remove <github-username>
 add_netbooks_user.sh list
@@ -53,10 +53,16 @@ lacking `ssm:*` / `secretsmanager:*` permissions.
 
 ## Allow-list
 
-The allow-list is a CSV at `s3://netzoo/netbooks/netbooks_allowed_users.csv`.
-The `S3CachedLocalGitHubOAuthenticator` subclass defined inside
-`jupyterhub_config.py` re-fetches it on each login with a 5-minute TTL,
-so adding a user no longer requires a hub restart.
+The allow-list is `/etc/jupyterhub/netbooks_allowed_users.csv` on the
+host (root:root 0644, one GitHub username per line under a `users`
+header, not tracked in git). The `FileAllowListGitHubOAuthenticator`
+defined in `jupyterhub_config.py` re-reads it whenever the file changes
+and matches names case-insensitively, so adding or removing a user needs
+no hub restart. Edit it with `add_netbooks_user.sh`, which refuses
+usernames that don't exist on GitHub.
+
+Users don't need a Linux account: `SystemdSpawner.dynamic_users` runs
+each server under a throwaway uid.
 
 ## Backups
 
