@@ -31,7 +31,7 @@ sudo systemctl status jupyterhub
 sudo systemctl restart jupyterhub
 sudo journalctl -u jupyterhub -f          # live logs
 
-# Add a GitHub user to the allow-list (applies on their next login)
+# Add a GitHub user to the allow-list (applies within a minute)
 add_netbooks_user.sh add <github-username>
 add_netbooks_user.sh remove <github-username>
 add_netbooks_user.sh list
@@ -53,13 +53,18 @@ lacking `ssm:*` / `secretsmanager:*` permissions.
 
 ## Allow-list
 
-The allow-list is `/etc/jupyterhub/netbooks_allowed_users.csv` on the
-host (root:root 0644, one GitHub username per line under a `users`
-header, not tracked in git). The `FileAllowListGitHubOAuthenticator`
-defined in `jupyterhub_config.py` re-reads it whenever the file changes
-and matches names case-insensitively, so adding or removing a user needs
-no hub restart. Edit it with `add_netbooks_user.sh`, which refuses
-usernames that don't exist on GitHub.
+The allow-list is `s3://netzoo/netbooks/netbooks_allowed_users.csv`
+(one GitHub username per line under a `users` header, not tracked in
+git; bucket versioning keeps its history). The
+`S3AllowListGitHubOAuthenticator` defined in `jupyterhub_config.py`
+checks the file for changes at most once a minute and matches names
+case-insensitively, so adding or removing a user needs no hub restart.
+Edit it with `add_netbooks_user.sh`, which refuses usernames that don't
+exist on GitHub.
+
+If S3 can't be read, the hub keeps using the last list it loaded. After
+a hub restart with S3 unreachable, only admins can log in until it comes
+back.
 
 Users don't need a Linux account: `SystemdSpawner.dynamic_users` runs
 each server under a throwaway uid.

@@ -10,59 +10,81 @@ c.ConfigurableHTTPProxy.command = '/opt/conda/envs/netbooks/bin/configurable-htt
 # OAuth callback URL (must come before authenticator_class so subclass picks it up)
 c.GithubOAuthenticator.oauth_callback_url = 'https://netbooks.networkmedicine.org/hub/oauth_callback'
 
-# --- Allow-list: GitHub usernames in a local CSV file ---
+# --- Allow-list: GitHub usernames in a CSV file on S3 ---
 # One username per line under a "users" header; edit it with
-# add_netbooks_user.sh. The file is re-read whenever it changes, so adding
-# or removing a user needs no hub restart.
+# add_netbooks_user.sh. The hub checks the file for changes at most once a
+# minute, so adding or removing a user needs no hub restart.
+import asyncio
 import csv
+import io
+import time
 
-ALLOWED_USERS_FILE = "/etc/jupyterhub/netbooks_allowed_users.csv"
+import boto3
+
+ALLOWED_USERS_BUCKET = "netzoo"
+ALLOWED_USERS_KEY = "netbooks/netbooks_allowed_users.csv"
+ALLOWED_USERS_REGION = "us-east-2"
+ALLOWED_USERS_RECHECK_SECONDS = 60
 
 
-class FileAllowListGitHubOAuthenticator(GitHubOAuthenticator):
-    """GitHub login limited to the users listed in ALLOWED_USERS_FILE.
+class S3AllowListGitHubOAuthenticator(GitHubOAuthenticator):
+    """GitHub login limited to the users listed in the S3 allow-list file.
 
     Deliberately not a LocalAuthenticator: SystemdSpawner.dynamic_users means
     users have no Linux account, and LocalAuthenticator.add_user rejects
     anyone without one (delete_invalid_users then drops them on restart).
+
+    If S3 can't be read, the last list loaded stays in use. After a restart
+    with S3 unreachable, only admins can log in until it comes back.
     """
 
-    _allowed_cache = {"mtime": None, "users": set()}
+    _allowed_cache = {"etag": None, "checked": 0.0, "users": set()}
 
     def _refresh_allowed(self):
         cache = self._allowed_cache
+        now = time.monotonic()
+        if cache["etag"] and now - cache["checked"] < ALLOWED_USERS_RECHECK_SECONDS:
+            return cache["users"]
+        cache["checked"] = now
         try:
-            mtime = os.stat(ALLOWED_USERS_FILE).st_mtime
-            if mtime == cache["mtime"]:
-                return cache["users"]
-            with open(ALLOWED_USERS_FILE, newline="", encoding="utf-8-sig") as f:
-                names = [row[0].strip() for row in csv.reader(f) if row and row[0].strip()]
+            s3 = boto3.client("s3", region_name=ALLOWED_USERS_REGION)
+            if cache["etag"]:
+                head = s3.head_object(Bucket=ALLOWED_USERS_BUCKET, Key=ALLOWED_USERS_KEY)
+                if head["ETag"] == cache["etag"]:
+                    return cache["users"]
+            obj = s3.get_object(Bucket=ALLOWED_USERS_BUCKET, Key=ALLOWED_USERS_KEY)
+            text = obj["Body"].read().decode("utf-8-sig")
+            names = [row[0].strip() for row in csv.reader(io.StringIO(text)) if row and row[0].strip()]
             if names and names[0].lower() == "users":
                 names = names[1:]
             # check_allowed receives the normalized (lowercased) username
             users = {self.normalize_username(n) for n in names}
         except Exception as exc:  # noqa: BLE001
             self.log.warning(
-                "Allow-list read failed (%s); keeping %d cached users",
-                exc, len(cache["users"]),
+                "Allow-list read from s3://%s/%s failed (%s); keeping %d cached users",
+                ALLOWED_USERS_BUCKET, ALLOWED_USERS_KEY, exc, len(cache["users"]),
             )
             return cache["users"]
-        cache["mtime"] = mtime
+        cache["etag"] = obj["ETag"]
         cache["users"] = users
-        self.log.info("Loaded %d allowed users from %s", len(users), ALLOWED_USERS_FILE)
+        self.log.info(
+            "Loaded %d allowed users from s3://%s/%s",
+            len(users), ALLOWED_USERS_BUCKET, ALLOWED_USERS_KEY,
+        )
         return users
 
     async def check_allowed(self, username, auth_model):
         if username in (self.admin_users or set()):
             return True
-        return username in self._refresh_allowed()
+        # boto3 blocks, so keep it off the hub's event loop
+        return username in await asyncio.to_thread(self._refresh_allowed)
 
 
-c.JupyterHub.authenticator_class = FileAllowListGitHubOAuthenticator
+c.JupyterHub.authenticator_class = S3AllowListGitHubOAuthenticator
 # Seeding allowed_users only populates the admin page and the login-page
 # count; check_allowed above makes the actual decision.
 try:
-    _seed = FileAllowListGitHubOAuthenticator()._refresh_allowed()
+    _seed = S3AllowListGitHubOAuthenticator()._refresh_allowed()
 except Exception as exc:  # noqa: BLE001
     print(f"allow-list seed failed: {exc}", file=sys.stderr)
     _seed = set()

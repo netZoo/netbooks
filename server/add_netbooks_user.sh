@@ -1,6 +1,7 @@
 #!/bin/bash
-# Add or remove a GitHub user on the netbooks allow-list.
-# The hub re-reads the list whenever it changes, so there is no restart.
+# Add or remove a GitHub user on the netbooks allow-list, the CSV file at
+# s3://netzoo/netbooks/netbooks_allowed_users.csv. The hub checks the file for
+# changes at most once a minute, so there is no restart.
 #
 # Usage:
 #   add_netbooks_user.sh add <github-username>
@@ -9,35 +10,43 @@
 
 set -euo pipefail
 
-LIST=/etc/jupyterhub/netbooks_allowed_users.csv
+S3=s3://netzoo/netbooks/netbooks_allowed_users.csv
 
-# The list is root-owned, and the netbooks-add helpers call this over plain ssh.
-if [[ $EUID -ne 0 ]]; then
-  exec sudo -- "$0" "$@"
-fi
-
-[[ -f "$LIST" ]] || { echo "allow-list not found: $LIST"; exit 1; }
+# Use ubuntu's AWS key even when run with sudo (sudo resets HOME).
+export AWS_SHARED_CREDENTIALS_FILE="${AWS_SHARED_CREDENTIALS_FILE:-/home/ubuntu/.aws/credentials}"
+export AWS_CONFIG_FILE="${AWS_CONFIG_FILE:-/home/ubuntu/.aws/config}"
 
 action="${1:-help}"
 user="${2:-}"
 
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+fetch() {  # current usernames -> $TMP/users (no header, blank lines or CRs)
+  aws s3 cp --only-show-errors "$S3" "$TMP/list.csv"
+  tail -n +2 "$TMP/list.csv" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
+    | { grep . || true; } > "$TMP/users"
+  if [[ ! -s "$TMP/users" ]]; then
+    echo "the allow-list at $S3 came back empty; nothing changed" >&2
+    exit 1
+  fi
+}
+
 in_list() {
-  tail -n +2 "$LIST" | tr -d '\r' | grep -qixF -- "$1"
+  grep -qixF -- "$1" "$TMP/users"
+}
+
+upload() {  # usernames on stdin -> S3, with the header and one copy of each name
+  { echo users; awk '!seen[tolower($0)]++'; } > "$TMP/new.csv"
+  aws s3 cp --only-show-errors --content-type text/csv "$TMP/new.csv" "$S3"
 }
 
 count() {
-  tail -n +2 "$LIST" | grep -c . || true
+  tail -n +2 "$TMP/new.csv" | grep -c . || true
 }
 
-replace_list() {  # new contents on stdin; atomic so the hub never reads half a file
-  local tmp
-  tmp=$(mktemp "$LIST.XXXXXX")
-  cat > "$tmp"
-  chmod 644 "$tmp"
-  mv "$tmp" "$LIST"
-}
-
-exec 9>"$LIST.lock"
+# One edit at a time on this machine (any user can lock the script itself).
+exec 9<"$(readlink -f "$0")"
 flock 9
 
 case "$action" in
@@ -47,6 +56,7 @@ case "$action" in
       echo "not a valid GitHub username: $user"
       exit 2
     fi
+    fetch
     if in_list "$user"; then
       echo "already in allow-list: $user"
       exit 0
@@ -56,24 +66,22 @@ case "$action" in
       echo "no GitHub account named $user; nothing added"
       exit 1
     fi
-    {
-      cat "$LIST"
-      if [[ -s "$LIST" && $(tail -c 1 "$LIST" | wc -l) -eq 0 ]]; then echo; fi
-      echo "$user"
-    } | replace_list
-    echo "added $user ($(count) users total). They can log in right away."
+    { cat "$TMP/users"; echo "$user"; } | upload
+    echo "added $user ($(count) users total). They can log in within a minute."
     ;;
   remove)
     [[ -z "$user" ]] && { echo "usage: $0 remove <github-username>"; exit 2; }
+    fetch
     if ! in_list "$user"; then
       echo "not in allow-list: $user"
       exit 0
     fi
-    { head -n 1 "$LIST"; tail -n +2 "$LIST" | tr -d '\r' | grep -vixF -- "$user" || true; } | replace_list
+    { grep -vixF -- "$user" "$TMP/users" || true; } | upload
     echo "removed $user ($(count) users total)."
     ;;
   list)
-    tail -n +2 "$LIST" | tr -d '\r' | grep . | sort -f || true
+    fetch
+    sort -f "$TMP/users"
     ;;
   *)
     cat <<EOF
@@ -82,7 +90,7 @@ usage:
   $0 remove <github-username>  - remove user
   $0 list                      - list current users (sorted)
 
-The list is $LIST; the hub picks up changes on the next login.
+The list is $S3; the hub picks up changes within a minute.
 EOF
     exit 2
     ;;
