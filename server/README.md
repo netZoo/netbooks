@@ -1,0 +1,116 @@
+# Production server config
+
+These are the files that run the public JupyterHub at
+[netbooks.networkmedicine.org](https://netbooks.networkmedicine.org).
+They live on the production EC2 host at the paths in the table below;
+this directory is the source of truth, mirror it back to the host on
+change.
+
+Local-development users running netbooks via Vagrant should look at
+[`../vagrant/`](../vagrant/) instead.
+
+| File in this dir | Path on EC2 |
+|---|---|
+| `jupyterhub.service` | `/etc/systemd/system/jupyterhub.service` |
+| `jupyterhub_config.py` | `/home/ubuntu/jupyterhub_config.py` |
+| `start_jupyterhub.sh` | `/home/ubuntu/start_jupyterhub.sh` (legacy; superseded by systemd unit but kept for manual debugging) |
+| `add_netbooks_user.sh` | `/usr/local/bin/add_netbooks_user.sh` |
+| `backup_jupyterhub_db.sh` | `/usr/local/bin/backup_jupyterhub_db.sh` (cron `/etc/cron.d/jupyterhub-backup` — **paused 2026-05-19**, uncomment the schedule line to re-enable) |
+| `jupyterhub-backup.cron` | `/etc/cron.d/jupyterhub-backup` |
+| `le-restart-jupyterhub.sh` | `/etc/letsencrypt/renewal-hooks/deploy/restart-jupyterhub.sh` |
+| `journald-netbooks.conf` | `/etc/systemd/journald.conf.d/netbooks.conf` (2 GB cap on journal disk usage) |
+| `logrotate-jupyterhub` | `/etc/logrotate.d/jupyterhub` (rotates `/home/ubuntu/jupyterhub.log` weekly, `/var/log/jupyterhub-backup.log` monthly) |
+| `clean_stale_singleuser_dirs.sh` | `/usr/local/bin/clean_stale_singleuser_dirs.sh` (sweeps stale `/run/jupyter-*-singleuser` from old sessions; wired as `ExecStartPre=` on the systemd unit) |
+| `.netbooks_env.example` | template for `/home/ubuntu/.netbooks_env` (root:root 0400) |
+
+## Operational basics
+
+```bash
+# Service control (replaces the old manual "nohup jupyterhub &" workflow)
+sudo systemctl status jupyterhub
+sudo systemctl restart jupyterhub
+sudo journalctl -u jupyterhub -f          # live logs
+
+# Add a GitHub user to the allow-list (applies within a minute)
+add_netbooks_user.sh add <github-username>
+add_netbooks_user.sh remove <github-username>
+add_netbooks_user.sh list
+
+# Manual backup (cron does this nightly)
+/usr/local/bin/backup_jupyterhub_db.sh
+```
+
+## Secrets
+
+`GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` live in
+`/home/ubuntu/.netbooks_env` (root:root, mode 0400). The systemd unit
+loads them via `EnvironmentFile=`. The file is **not** tracked in
+git — only `.netbooks_env.example` is.
+
+Future improvement: migrate to AWS SSM Parameter Store or Secrets
+Manager. Blocked today on the IAM user `benguebila@hsph.harvard.edu`
+lacking `ssm:*` / `secretsmanager:*` permissions.
+
+## Allow-list
+
+The allow-list is `s3://netzoo/netbooks/netbooks_allowed_users.csv`
+(one GitHub username per line under a `users` header, not tracked in
+git; bucket versioning keeps its history). The
+`S3AllowListGitHubOAuthenticator` defined in `jupyterhub_config.py`
+checks the file for changes at most once a minute and matches names
+case-insensitively, so adding or removing a user needs no hub restart.
+The login-page count ("So far N researchers") follows the list the same
+way. Edit it with `add_netbooks_user.sh`, which refuses usernames that
+don't exist on GitHub.
+
+If S3 can't be read, the hub keeps using the last list it loaded. After
+a hub restart with S3 unreachable, only admins can log in until it comes
+back.
+
+Users don't need a Linux account: `SystemdSpawner.dynamic_users` runs
+each server under a throwaway uid.
+
+## Public tutorial data on S3
+
+The notebooks download their data without AWS credentials, so those
+files have to be public. Only what the tutorials use is public (bucket
+policies set in December 2026):
+
+- `netzoo`: anyone can download from `netbooks/bonobo/`,
+  `netbooks/cobrapy/`, `netbooks/lungcancer/`, `netbooks/regPrior/`,
+  `netbooks/seahorse/`, `netZooR/tutorial_datasets/`,
+  `netZooR/example_datasets/`, `netZooR/unittest_datasets/EGRET/`,
+  `netZooR/colon_cancer_case_study/data/` and
+  `netZooPy/tutorial_datasets/coloncancer/`. The only folder anyone can
+  list is `netbooks/regPrior/convPWM/`, which the regPrior notebook copies
+  with `aws s3 cp --recursive`.
+- `granddb`: only the 11 files the tutorials use.
+- The hub backups and the allow-list are refused to anyone outside the
+  AWS account, even if the rules above are widened later.
+- "Block public access" stays on for ACLs. Only bucket policies can make
+  files public.
+
+A new tutorial file has to go in one of these folders, or be added to
+the bucket policy. Otherwise it downloads as 403.
+
+```bash
+aws s3api get-bucket-policy --bucket netzoo --query Policy --output text
+```
+
+## Backups
+
+Daily tarballs of `jupyterhub.sqlite`, `jupyterhub_cookie_secret`, and
+`jupyterhub_config.py` are uploaded to
+`s3://netzoo/netbooks/backups/jhub-backup-YYYYMMDD-HHMMSS.tgz` (plus a
+rolling `latest.tgz`). Anything older than 30 days is pruned.
+
+To restore: `aws s3 cp s3://netzoo/netbooks/backups/latest.tgz -` and
+unpack into `/home/ubuntu/`.
+
+## TLS
+
+Let's Encrypt cert at `/etc/letsencrypt/live/netbooks.networkmedicine.org/`.
+Auto-renewal: `snap.certbot.renew.timer`. The deploy hook in
+`/etc/letsencrypt/renewal-hooks/deploy/restart-jupyterhub.sh` restarts
+the JupyterHub service when the cert is renewed, so HTTPS picks up the
+new cert without manual intervention.
