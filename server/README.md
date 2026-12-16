@@ -69,6 +69,33 @@ back.
 Users don't need a Linux account: `SystemdSpawner.dynamic_users` runs
 each server under a throwaway uid.
 
+## Public tutorial data on S3
+
+The notebooks download their data without AWS credentials, so those
+files have to be public. Only what the tutorials use is public (bucket
+policies set in December 2026):
+
+- `netzoo`: anyone can download from `netbooks/bonobo/`,
+  `netbooks/cobrapy/`, `netbooks/lungcancer/`, `netbooks/regPrior/`,
+  `netbooks/seahorse/`, `netZooR/tutorial_datasets/`,
+  `netZooR/example_datasets/`, `netZooR/unittest_datasets/EGRET/`,
+  `netZooR/colon_cancer_case_study/data/` and
+  `netZooPy/tutorial_datasets/coloncancer/`. The only folder anyone can
+  list is `netbooks/regPrior/convPWM/`, which the regPrior notebook copies
+  with `aws s3 cp --recursive`.
+- `granddb`: only the 11 files the tutorials use.
+- The hub backups and the allow-list are refused to anyone outside the
+  AWS account, even if the rules above are widened later.
+- "Block public access" stays on for ACLs. Only bucket policies can make
+  files public.
+
+A new tutorial file has to go in one of these folders, or be added to
+the bucket policy. Otherwise it downloads as 403.
+
+```bash
+aws s3api get-bucket-policy --bucket netzoo --query Policy --output text
+```
+
 ## Backups
 
 Daily tarballs of `jupyterhub.sqlite`, `jupyterhub_cookie_secret`, and
