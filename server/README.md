@@ -2,9 +2,10 @@
 
 These are the files that run the public JupyterHub at
 [netbooks.networkmedicine.org](https://netbooks.networkmedicine.org).
-They live on the production EC2 host at the paths in the table below;
-this directory is the source of truth, mirror it back to the host on
-change.
+They live on the production EC2 host at the paths in the table below.
+This directory is the source of truth: change files here, never on the
+server, and deploy them as described in
+[Changing the server](#changing-the-server).
 
 Local-development users running netbooks via Vagrant should look at
 [`../vagrant/`](../vagrant/) instead.
@@ -22,6 +23,39 @@ Local-development users running netbooks via Vagrant should look at
 | `logrotate-jupyterhub` | `/etc/logrotate.d/jupyterhub` (rotates `/home/ubuntu/jupyterhub.log` weekly, `/var/log/jupyterhub-backup.log` monthly) |
 | `clean_stale_singleuser_dirs.sh` | `/usr/local/bin/clean_stale_singleuser_dirs.sh` (sweeps stale `/run/jupyter-*-singleuser` from old sessions; wired as `ExecStartPre=` on the systemd unit) |
 | `.netbooks_env.example` | template for `/home/ubuntu/.netbooks_env` (root:root 0400) |
+| `templates/*.html` | `/etc/jupyterhub/templates/` (login page, and the banner in `page.html`; changes show without a restart) |
+| `deploy.sh` | run on the server from the checkout, see below |
+
+`/home/ubuntu/netbooks` on the server is a clone of this repository. The
+hub copies its `netbooks/` folder into each user's folder at login.
+
+## Changing the server
+
+Every change goes through this repository. Nothing is edited or copied
+onto the server by hand.
+
+1. Change the file here and open a pull request.
+2. After it is merged, run on the server:
+
+   ```bash
+   sudo /home/ubuntu/netbooks/server/deploy.sh
+   ```
+
+   It pulls `main` into `/home/ubuntu/netbooks` and installs the files
+   in the table above that changed. Templates and `add_netbooks_user.sh`
+   change at once. Notebook changes reach users at their next login.
+3. If `jupyterhub_config.py` or `jupyterhub.service` changed, restart
+   the hub with `sudo systemctl restart jupyterhub`. This stops every
+   running notebook server.
+
+`deploy.sh` stops without changing anything if the checkout or an
+installed file was edited on the server. Put that change in a pull
+request first, or rerun with `--force` to overwrite it.
+`deploy.sh --check` only reports differences and commits not deployed
+yet.
+
+The allow-list (on S3, changed with `add_netbooks_user.sh`) and the
+secrets in `/home/ubuntu/.netbooks_env` are not in git.
 
 ## Operational basics
 

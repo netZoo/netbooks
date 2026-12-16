@@ -1,0 +1,266 @@
+{% extends "page.html" %}
+{% if announcement_login is string %}
+  {% set announcement = announcement_login %}
+{% endif %}
+
+{% block login_widget %}
+{% endblock %}
+{% block main %}
+
+{% block login %}
+
+<style>
+/* Center the JupyterHub logo horizontally in the navbar via absolute
+   positioning (Bootstrap's float on .navbar-header beats text-align). */
+nav.navbar .container-fluid {
+    position: relative !important;
+}
+nav.navbar #jupyterhub-logo {
+    position: absolute !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    float: none !important;
+}
+* {
+    box-sizing: border-box;
+}
+.row::after {
+    content: "";
+    clear: both;
+    display: table;
+}
+[class*="col-"] {
+    float: left;
+    padding: 15px;
+}
+.col-1 {width: 8.33%;}
+.col-2 {width: 16.66%;}
+.col-3 {width: 25%;}
+.col-4 {width: 33.33%;}
+.col-5 {width: 41.66%;}
+.col-6 {width: 50%;}
+.col-7 {width: 58.33%;}
+.col-8 {width: 66.66%;}
+.col-9 {width: 75%;}
+.col-10 {width: 83.33%;}
+.col-11 {width: 91.66%;}
+.col-12 {width: 100%;}
+html {
+    font-family: "Lucida Sans", sans-serif;
+}
+.header {
+    background-color: #A53323;
+    color: #ffffff;
+    padding: 15px;
+}
+.menu ul {
+    list-style-type: none;
+    margin: 0;
+    padding: 0;
+}
+.menu li {
+    padding: 8px;
+    margin-bottom: 7px;
+    background-color: #33b5e5;
+    color: #ffffff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
+}
+.menu li:hover {
+    background-color: #0099cc;
+}
+</style>
+<div class="container">
+
+
+<div class="col-7">
+  <H2>Welcome to Netbooks!</H2>
+
+  <p>To login into Netbooks, enter your GitHub account details using the link on the right hand side. If you
+  need assistance, please open an issue <a href="https://github.com/netZoo/netbooks/issues">here</a>.</p>
+
+  <p>You may also be interested in the Network Zoo <a href="https://netzoo.github.io">package</a>.</p>
+
+  {% if user_count %}<p><b>So far {{ user_count }} researchers are using Netbooks.</b></p>{% endif %}
+
+  <H3>Useful Links</H3>
+
+  <ul>
+    <li><a href="https://docs.jupyter.org/en/latest/">Jupyter Notebook Documentation</a></li>
+  </ul>
+
+  <ul>
+    <li>GitHub <a href="https://github.com/netZoo/netbooks">repository</a></li>
+  </ul>
+
+  <ul>
+    <li>Citation: Ben Guebila, Weighill et al. An online notebook resource for reproducible inference, analysis and publication of gene regulatory networks. Nat. Methods (2022). <a href="https://www.nature.com/articles/s41592-022-01479-2">DOI: 10.1038/s41592-022-01479-2</a></li>
+  </ul>
+
+  <h3>News</h3>
+
+  <ul>
+    <li>v2.5 is out! Each notebook now runs in its own environment, with netZooR 1.6.3 and netZooPy 0.10.6.</li>
+    <li>v2.4.1 is out with a new pipeline available on our GitHub for replicating Netbooks as a server for your lab!</li>
+  </ul>
+
+  <h3>Courses using Netbooks</h3>
+
+  <ul>
+    <li><b>2024</b></li>
+      <ul>
+      <li><a href="https://www.meinbio.uni-freiburg.de/">(Freiburg, Germany) Network biology workshop for the MeInBio Ph.D. program</a></li>
+      <li><a href="https://www.hsph.harvard.edu/event/introduction-to-gene-regulatory-network-inference-getting-more-out-of-your-data-with-netzoo/">(HMS, USA) Center for Computational Biomedicine: Introduction to Gene Regulatory Network Inference – Getting More out of Your Data with NetZoo</a></li>
+      </ul>
+    <li><b>2021-2023-2025</b></li>
+      <ul>
+      <li><a href="https://www.hsph.harvard.edu/wp-content/uploads/sites/61/2017/11/Epi-Course-Catalog.pdf">(HSPH, USA) EPI246: Applied Biomarkers in Cancer Epi</a></li>
+      </ul>
+    <li><b>2022-2023</b></li>
+    <ul>
+      <li><a href="https://www.uio.no/studier/emner/medisin/med/MF9255/index.html">(NCMM, Norway) Multi-omic data analysis and integration for precision medicine</a></li>
+    </ul>
+    <li><b>2021&rarr;2026</b></li>
+      <ul>
+      <li><a href="https://www.coursicle.com/harvard/courses/BST/280/">(HSPH, USA) BST280: Introductory Genomics & Bioinformatics for Health Research</a></li>
+      </ul>
+    <li><b>2020</b></li>
+    <ul>
+      <li><a href="https://www.buacademy.org/">(BU Academy, USA) STEM class</a></li>
+    </ul>
+</ul>
+
+<H3>Funding</H3>
+<p>Funding, for equipment and development, provided by:</p>
+
+<table>
+<tr>
+  <td>
+    <a href="http://www.nih.gov/"><img src="data:image/png;base64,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" width="100"/></a>
+  </td>
+   <td>&nbsp&nbsp&nbsp       </td>
+  <td>
+    <a href="https://www.hsph.harvard.edu"><img src="data:image/png;base64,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" width="250" /></a>
+  </td>
+</tr>
+</table>
+  
+</div>
+
+
+<div id="login-main" class="col-5" style="padding-top: 25vh;">
+
+{% block login_container %}
+{% if custom_html %}
+{{ custom_html | safe }}
+{% elif login_service %}
+<div class="service-login">
+  <p style="text-align: center;"><b style='color:red;'>Note:</b> To be able to access Netbooks for the first time, please send an email to <code>benguebila AT hsph DOT harvard DOT edu</code> and cc <code>johnq AT hsph DOT harvard DOT edu</code> with your GitHub username and your email address. Without doing so, you will get an error 403: Forbidden.</p>
+  <p id='insecure-login-warning' class='hidden'>
+  Warning: JupyterHub seems to be served over an unsecured HTTP connection.
+  We strongly recommend enabling HTTPS for JupyterHub.
+  </p>
+
+  <a role="button" class='btn btn-jupyter btn-lg' href='{{ authenticator_login_url | safe }}'>
+    Sign in with {{login_service}}
+  </a>
+</div>
+{% else %}
+
+<form action="{{ authenticator_login_url | safe }}" method="post" role="form">
+  <div class="auth-form-header">
+    <h1>Sign in</h1>
+  </div>
+  <div class='auth-form-body'>
+
+    <p id='insecure-login-warning' class='hidden'>
+    Warning: JupyterHub seems to be served over an unsecured HTTP connection.
+    We strongly recommend enabling HTTPS for JupyterHub.
+    </p>
+
+    {% if login_error %}
+    <p class="login_error">
+      {{login_error}}
+    </p>
+    {% endif %}
+    <input type="hidden" name="_xsrf" value="{{ xsrf }}"/>
+    <label for="username_input">Username:</label>
+    <input
+      id="username_input"
+      type="text"
+      autocapitalize="off"
+      autocorrect="off"
+      autocomplete="username"
+      class="form-control"
+      name="username"
+      val="{{username}}"
+      autofocus="autofocus"
+    />
+    <label for='password_input'>Password:</label>
+    <input
+      type="password"
+      class="form-control"
+      autocomplete="current-password"
+      name="password"
+      id="password_input"
+    />
+    {% if authenticator.request_otp %}
+    <label for='otp_input'>{{ authenticator.otp_prompt }}</label>
+    <input
+      class="form-control"
+      autocomplete="one-time-password"
+      name="otp"
+      id="otp_input"
+    />
+    {% endif %}
+
+    <div class="feedback-container">
+      <input
+        id="login_submit"
+        type="submit"
+        class='btn btn-jupyter form-control'
+        value='Sign in'
+        tabindex="3"
+        />
+      <div class="feedback-widget hidden">
+        <i class="fa fa-spinner"></i>
+      </div>
+    </div>
+
+    {% block login_terms %}
+    {% if login_term_url %}
+    <div id="login_terms" class="login_terms">
+    <input type="checkbox" id="login_terms_checkbox" name="login_terms_checkbox" required />
+    {% block login_terms_text %} {# allow overriding the text #}
+    By logging into the platform you accept the <a href="{{ login_term_url }}">terms and conditions</a>.
+    {% endblock login_terms_text %}
+    </div>
+    {% endif %}
+    {% endblock login_terms %}
+
+  </div>
+</form>
+{% endif %}
+{% endblock login_container %}
+</div>
+{% endblock login %}
+
+</div> <!-- row -->
+{% endblock %}
+
+{% block script %}
+{{ super() }}
+<script>
+if (window.location.protocol === "http:") {
+  // unhide http warning
+  var warning = document.getElementById('insecure-login-warning');
+  warning.className = warning.className.replace(/\bhidden\b/, '');
+}
+// setup onSubmit feedback
+$('form').submit((e) => {
+  var form = $(e.target);
+  form.find('.feedback-container>input').attr('disabled', true);
+  form.find('.feedback-container>*').toggleClass('hidden');
+  form.find('.feedback-widget>*').toggleClass('fa-pulse');
+});
+</script>
+{% endblock %}
