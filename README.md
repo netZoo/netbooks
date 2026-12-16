@@ -29,5 +29,10 @@ vagrant ssh
 jupyterhub
 ```
 
+## Citation
+If you use Netbooks, please cite:
+
+- Ben Guebila M, Weighill D, et al. An online notebook resource for reproducible inference, analysis and publication of gene regulatory networks. *Nature Methods* 19, 511–513 (2022). [doi:10.1038/s41592-022-01479-2](https://doi.org/10.1038/s41592-022-01479-2)
+
 ## Issues
 If you have any issue or suggestion, please open an [issue](https://github.com/netZoo/netbooks/issues) in the GitHub repository.
