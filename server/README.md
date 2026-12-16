@@ -59,8 +59,9 @@ git; bucket versioning keeps its history). The
 `S3AllowListGitHubOAuthenticator` defined in `jupyterhub_config.py`
 checks the file for changes at most once a minute and matches names
 case-insensitively, so adding or removing a user needs no hub restart.
-Edit it with `add_netbooks_user.sh`, which refuses usernames that don't
-exist on GitHub.
+The login-page count ("So far N researchers") follows the list the same
+way. Edit it with `add_netbooks_user.sh`, which refuses usernames that
+don't exist on GitHub.
 
 If S3 can't be read, the hub keeps using the last list it loaded. After
 a hub restart with S3 unreachable, only admins can log in until it comes

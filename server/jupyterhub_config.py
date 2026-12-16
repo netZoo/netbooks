@@ -81,15 +81,36 @@ class S3AllowListGitHubOAuthenticator(GitHubOAuthenticator):
 
 
 c.JupyterHub.authenticator_class = S3AllowListGitHubOAuthenticator
-# Seeding allowed_users only populates the admin page and the login-page
-# count; check_allowed above makes the actual decision.
+# Seeding allowed_users only populates the admin page; check_allowed above
+# makes the actual decision.
 try:
     _seed = S3AllowListGitHubOAuthenticator()._refresh_allowed()
 except Exception as exc:  # noqa: BLE001
     print(f"allow-list seed failed: {exc}", file=sys.stderr)
     _seed = set()
 c.Authenticator.allowed_users = set(_seed)
-c.JupyterHub.template_vars = {"user_count": len(_seed)}
+
+# Login-page count ("So far N researchers"). A background thread rechecks
+# the list once a minute, so a user added with add_netbooks_user.sh shows
+# up in the count without a restart. Page rendering only reads the cache.
+import threading
+
+
+def _keep_allow_list_fresh():
+    reader = S3AllowListGitHubOAuthenticator()
+    while True:
+        time.sleep(ALLOWED_USERS_RECHECK_SECONDS)
+        try:
+            reader._refresh_allowed()
+        except Exception:  # noqa: BLE001 - _refresh_allowed already logs
+            pass
+
+
+threading.Thread(target=_keep_allow_list_fresh, name="allow-list-refresh", daemon=True).start()
+c.JupyterHub.template_vars = {
+    # JupyterHub calls this with the current user on every page render
+    "user_count": lambda user: len(S3AllowListGitHubOAuthenticator._allowed_cache["users"]) or None,
+}
 # --- end allow-list ---
 c.Authenticator.admin_users={'marouenbg','dkdeconti'}
 c.Authenticator.delete_invalid_users = True
