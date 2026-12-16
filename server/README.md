@@ -26,8 +26,9 @@ Local-development users running netbooks via Vagrant should look at
 | `templates/*.html` | `/etc/jupyterhub/templates/` (login page, and the banner in `page.html`; changes show without a restart) |
 | `deploy.sh` | run on the server from the checkout, see below |
 
-`/home/ubuntu/netbooks` on the server is a clone of this repository. The
-hub copies its `netbooks/` folder into each user's folder at login.
+`/home/ubuntu/netbooks` on the server is a clone of this repository.
+Each time a user's notebook server starts, the hub replaces their folder
+with a fresh copy of its `netbooks/` folder.
 
 ## Changing the server
 
@@ -43,7 +44,8 @@ onto the server by hand.
 
    It pulls `main` into `/home/ubuntu/netbooks` and installs the files
    in the table above that changed. Templates and `add_netbooks_user.sh`
-   change at once. Notebook changes reach users at their next login.
+   change at once. Notebook changes reach each user the next time their
+   notebook server starts.
 3. If `jupyterhub_config.py` or `jupyterhub.service` changed, restart
    the hub with `sudo systemctl restart jupyterhub`. This stops every
    running notebook server.
