@@ -6,7 +6,9 @@
 #   does not include the env's bin folder. So git is not in this env.
 # Post-install steps (as root): write /usr/local/share/jupyter/kernels/bash/kernel.json with
 #   {"argv": ["/opt/conda/envs/bash/bin/python", "-m", "bash_kernel", "-f", "{connection_file}"],
-#    "display_name": "Bash", "language": "bash"}
+#    "display_name": "Bash", "language": "bash", "env": {"GIT_TERMINAL_PROMPT": "0"}}
+# GIT_TERMINAL_PROMPT=0 makes git stop with an error instead of waiting for a user name
+#   or password, which a notebook cell cannot take.
 
 name: bash
 channels:
