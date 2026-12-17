@@ -1,15 +1,14 @@
 # Environment for: netbooks/netZooR/artifacts_netbook.ipynb
-# Kernel name: rp10  |  display: RP10  |  language: R
-# Build hint: clone rv9, then `mamba install` extras below.
+# Kernel name: rp11  |  display: RP11  |  language: R
+# Build: mamba env create -f rp11.yml (a fresh env: a clone of rv9 has a ggplot2 too old for ggpubr and patchwork).
 # Post-install steps (run inside the env):
 #   R -e 'remotes::install_github("lehallib/DEswan@be2dd3c64614cd288a1afabc89bd8af40bbfced2", upgrade="never")'
 #   R -e 'remotes::install_github("tidymass/massdataset@24c895abe9cd3ff422aaa620fb73335582efdd70", upgrade="never")'
 
-name: rp10
+name: rp11
 channels:
   - conda-forge
   - bioconda
-  - defaults
 dependencies:
   - r-base=4.3.1
   - r-irkernel
