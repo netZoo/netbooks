@@ -17,3 +17,4 @@ netbooks/netZooPy/continuous_motif_priors_KRCC-Copy1.ipynb
 # Live secrets — never commit (server/.netbooks_env.example is the template)
 .netbooks_env
 server/.netbooks_env
+.ipynb_checkpoints/
