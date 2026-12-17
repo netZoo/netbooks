@@ -148,6 +148,13 @@ def copyDirectory(src, dest):
 
 def create_dir_hook(spawner):
     username = spawner.user.name # get the username
+    # A stopped server leaves /run/<unit> behind as a broken symlink, and
+    # systemdspawner 1.0.1 then fails to start the user's next server with
+    # FileExistsError. clean_stale_singleuser_dirs.sh only sweeps these when
+    # the hub starts, so remove this user's link here as well.
+    run_link = os.path.join('/run', spawner.unit_name)
+    if os.path.islink(run_link) and not os.path.exists(run_link):
+        os.unlink(run_link)
     volume_path = '/var/lib/private/' + username
     if os.path.exists(volume_path):
         shutil.rmtree(volume_path)
