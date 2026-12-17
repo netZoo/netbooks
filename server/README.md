@@ -25,6 +25,7 @@ Local-development users running netbooks via Vagrant should look at
 | `.netbooks_env.example` | template for `/home/ubuntu/.netbooks_env` (root:root 0400) |
 | `templates/*.html` | `/etc/jupyterhub/templates/` (login page, and the banner in `page.html`; changes show without a restart) |
 | `deploy.sh` | run on the server from the checkout, see below |
+| `organize_data.sh` | run once on the server to put `/opt/data` in one folder per notebook, see below |
 
 `/home/ubuntu/netbooks` on the server is a clone of this repository.
 Each time a user's notebook server starts, the hub replaces their folder
@@ -105,6 +106,23 @@ back.
 
 Users don't need a Linux account: `SystemdSpawner.dynamic_users` runs
 each server under a throwaway uid.
+
+## Notebook data on the server
+
+On netbooks (`runserver=1`) the notebooks read their data from
+`/opt/data`. The data is not in git.
+
+- `/opt/data/netZooPy/<notebook>/` and `/opt/data/netZooR/<notebook>/`
+  hold the data of `netbooks/netZooPy/<notebook>.ipynb` and
+  `netbooks/netZooR/<notebook>.ipynb`. The notebook's `ppath` is that
+  folder.
+- `/opt/data/shared/` holds the files that several notebooks read. Each
+  of those notebooks has a link to the file in its own folder.
+- `/opt/data/unused/` holds files that no notebook reads.
+
+The data of a new notebook goes in a folder named after the notebook.
+`organize_data.sh` moved the data into these folders, and
+`organize_data.sh --undo` moves it back.
 
 ## Public tutorial data on S3
 
