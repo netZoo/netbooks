@@ -129,22 +129,38 @@ The notebooks download their data without AWS credentials, so those
 files have to be public. Only what the tutorials use is public (bucket
 policies set in December 2026):
 
-- `netzoo`: anyone can download from `netbooks/bonobo/`,
+- `netzoo`: `netbooks/netZooPy/<notebook>/` and
+  `netbooks/netZooR/<notebook>/` hold the data of the 20 tutorials
+  marked Open data on the welcome page. They have the same layout as
+  `/opt/data`, and a file that several notebooks read is copied into
+  each of their folders. Anyone can download and list these folders.
+  With `runserver=0`, the Data cell at the top of the notebook downloads
+  the files from its folder.
+- `netzoo`: anyone can also download from `netbooks/bonobo/`,
   `netbooks/cobrapy/`, `netbooks/lungcancer/`, `netbooks/regPrior/`,
   `netbooks/seahorse/`, `netbooks/tissueeqtl/`, `netZooR/tutorial_datasets/`,
   `netZooR/example_datasets/`, `netZooR/unittest_datasets/EGRET/`,
   `netZooR/colon_cancer_case_study/data/` and
-  `netZooPy/tutorial_datasets/coloncancer/`. The only folder anyone can
-  list is `netbooks/regPrior/convPWM/`, which the regPrior notebook copies
-  with `aws s3 cp --recursive`.
+  `netZooPy/tutorial_datasets/coloncancer/`, and list
+  `netbooks/regPrior/convPWM/`. The notebooks in this repository no
+  longer read the six `netbooks/` folders of this list. Several
+  notebooks show figures from `netZooR/tutorial_datasets/`.
 - `granddb`: only the 11 files the tutorials use.
 - The hub backups and the allow-list are refused to anyone outside the
   AWS account, even if the rules above are widened later.
 - "Block public access" stays on for ACLs. Only bucket policies can make
   files public.
 
-A new tutorial file has to go in one of these folders, or be added to
-the bucket policy. Otherwise it downloads as 403.
+When an open-data notebook reads a new file, put the file in the
+notebook's folder on the server and on S3, and add it to the `getdata`
+call of the Data cell:
+
+```bash
+aws s3 cp /opt/data/netZooR/<notebook>/<file> s3://netzoo/netbooks/netZooR/<notebook>/<file>
+```
+
+Any other new tutorial file has to go in one of the folders above, or be
+added to the bucket policy. Otherwise it downloads as 403.
 
 ```bash
 aws s3api get-bucket-policy --bucket netzoo --query Policy --output text
