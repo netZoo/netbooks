@@ -136,15 +136,16 @@ policies set in December 2026):
   each of their folders. Anyone can download and list these folders.
   With `runserver=0`, the Data cell at the top of the notebook downloads
   the files from its folder.
-- `netzoo`: anyone can also download from `netbooks/bonobo/`,
-  `netbooks/cobrapy/`, `netbooks/lungcancer/`, `netbooks/regPrior/`,
-  `netbooks/seahorse/`, `netbooks/tissueeqtl/`, `netZooR/tutorial_datasets/`,
+- `netzoo`: anyone can also download from `netZooR/tutorial_datasets/`,
   `netZooR/example_datasets/`, `netZooR/unittest_datasets/EGRET/`,
   `netZooR/colon_cancer_case_study/data/` and
-  `netZooPy/tutorial_datasets/coloncancer/`, and list
-  `netbooks/regPrior/convPWM/`. The notebooks in this repository no
-  longer read the six `netbooks/` folders of this list. Several
-  notebooks show figures from `netZooR/tutorial_datasets/`.
+  `netZooPy/tutorial_datasets/coloncancer/`. Several notebooks show
+  figures from `netZooR/tutorial_datasets/`.
+- The older copies in `netbooks/` (`regPrior/`, `tissueeqtl/`, `bonobo/`,
+  `cobrapy/`, `seahorse/`, `lungcancer/`, `luadsexdiffen/` and
+  `tcganets/`) were deleted in December 2026. Their files are in the
+  notebook folders above, and bucket versioning keeps the deleted
+  versions.
 - `granddb`: only the 11 files the tutorials use.
 - The hub backups and the allow-list are refused to anyone outside the
   AWS account, even if the rules above are widened later.
