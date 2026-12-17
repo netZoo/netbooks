@@ -118,7 +118,6 @@ On netbooks (`runserver=1`) the notebooks read their data from
   folder.
 - `/opt/data/shared/` holds the files that several notebooks read. Each
   of those notebooks has a link to the file in its own folder.
-- `/opt/data/unused/` holds files that no notebook reads.
 
 The data of a new notebook goes in a folder named after the notebook.
 `organize_data.sh` moved the data into these folders, and

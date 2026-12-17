@@ -5,7 +5,6 @@
 #   /opt/data/netZooR/<notebook>/   data of netbooks/netZooR/<notebook>.ipynb
 #   /opt/data/shared/               files that several notebooks read; the folder
 #                                   of each of those notebooks has a link to them
-#   /opt/data/unused/               files that no notebook reads
 #
 # Run it on the server right after pulling the notebooks that use these paths:
 #
@@ -94,25 +93,6 @@ move expression_tpm_lcl_blood_subset.txt                     shared/expression_t
 move h.all.v6.1.symbols.gmt                                  shared/h.all.v6.1.symbols.gmt
 move motif_subset.txt                                        shared/motif_subset.txt
 move ppi_subset.txt                                          shared/ppi_subset.txt
-
-# Files that no notebook reads
-move DEresults_colonCancer.txt                               unused/DEresults_colonCancer.txt
-move GSE1577.rdata                                           unused/GSE1577.rdata
-move ToyExpressionDataLabels.txt                             unused/ToyExpressionDataLabels.txt
-move ToyMiRList.txt                                          unused/ToyMiRList.txt
-move ToyWeights.txt                                          unused/ToyWeights.txt
-move biomart_annotation.txt                                  unused/biomart_annotation.txt
-move biomart_annotation_expressionSetTutorial.txt            unused/biomart_annotation_expressionSetTutorial.txt
-move chip.txt                                                unused/chip.txt
-move clinicalData_colonCancer.txt                            unused/clinicalData_colonCancer.txt
-move expr10.txt                                              unused/expr10.txt
-move expr4.txt                                               unused/expr4.txt
-move expression_colonCancer.txt                              unused/expression_colonCancer.txt
-move gene_annotations.txt                                    unused/gene_annotations.txt
-move gtex_cellLine_blood.rdata                               unused/gtex_cellLine_blood.rdata
-move pandaExprWholeBlood.tx                                  unused/pandaExprWholeBlood.tx
-move ppi.txt                                                 unused/ppi.txt
-move sambar_gt.csv                                           unused/sambar_gt.csv
 
 # Links in each notebook's folder to the shared files it reads
 link shared/ToyExpressionData.txt                            netZooPy/Building_single-sample_regulatory_networks_using_LIONESS_and_netZooPy/ToyExpressionData.txt
