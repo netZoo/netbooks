@@ -1,8 +1,9 @@
 # Environment for: netbooks/misc/Intro_to_version_control_with_GIT.ipynb
 # Kernel name: bash  |  display: Bash  |  language: bash
 # Build: mamba env create -f bash.yml (a fresh env).
-# git is not in this env: the notebook runs the server's git (/usr/bin/git), because
-#   the users' PATH does not include the env's bin folder.
+# Built on netbooks on 2026-12-17 with Python 3.12.16, bash_kernel 0.10.0, ipykernel 7.4.0 and pexpect 4.9.0.
+# The kernel runs the server's bash 5.0.17 and git 2.25.1 from /usr/bin, because the users' PATH
+#   does not include the env's bin folder. So git is not in this env.
 # Post-install steps (as root): write /usr/local/share/jupyter/kernels/bash/kernel.json with
 #   {"argv": ["/opt/conda/envs/bash/bin/python", "-m", "bash_kernel", "-f", "{connection_file}"],
 #    "display_name": "Bash", "language": "bash"}
