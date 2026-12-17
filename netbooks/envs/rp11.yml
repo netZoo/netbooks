@@ -1,6 +1,8 @@
 # Environment for: netbooks/netZooR/artifacts_netbook.ipynb
 # Kernel name: rp11  |  display: RP11  |  language: R
 # Build: mamba env create -f rp11.yml (a fresh env: a clone of rv9 has a ggplot2 too old for ggpubr and patchwork).
+# Built on netbooks on 2026-12-17 with R 4.3.1, ggplot2 3.5.2, scales 1.4.0, ggpubr 0.6.1,
+#   patchwork 1.3.2, DEswan 0.0.0.9001 and massdataset 0.99.3.
 # Post-install steps (run inside the env):
 #   R -e 'remotes::install_github("lehallib/DEswan@be2dd3c64614cd288a1afabc89bd8af40bbfced2", upgrade="never")'
 #   R -e 'remotes::install_github("tidymass/massdataset@24c895abe9cd3ff422aaa620fb73335582efdd70", upgrade="never")'
