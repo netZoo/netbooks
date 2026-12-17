@@ -78,7 +78,7 @@ policies set in December 2026):
 
 - `netzoo`: anyone can download from `netbooks/bonobo/`,
   `netbooks/cobrapy/`, `netbooks/lungcancer/`, `netbooks/regPrior/`,
-  `netbooks/seahorse/`, `netZooR/tutorial_datasets/`,
+  `netbooks/seahorse/`, `netbooks/tissueeqtl/`, `netZooR/tutorial_datasets/`,
   `netZooR/example_datasets/`, `netZooR/unittest_datasets/EGRET/`,
   `netZooR/colon_cancer_case_study/data/` and
   `netZooPy/tutorial_datasets/coloncancer/`. The only folder anyone can
