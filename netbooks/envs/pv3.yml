@@ -1,5 +1,9 @@
 # Environment for: netbooks/netZooPy/Up_and_running_with_PANDA_and_netZooPy.ipynb
 #                  netbooks/netZooPy/gpuPanda_tutorial.ipynb
+# Its Python also runs PANDA and LIONESS for four netZooR notebooks through reticulate
+#   (RETICULATE_PYTHON): ApplicationwithTBdataset, lioness_tcga_targeting_netbook,
+#   netZooR_tutorial_coloncancer and ApplicationinGTExData. They need pandas, scipy and joblib.
+#   netbooks/netZooPy/dragonScripts/call_dragon.R runs this Python too.
 # Kernel name: pv3  |  display: PV3  |  language: python
 # Build hint: clone pp5, then `mamba install` extras below.
 # Post-install steps (run inside the env):
