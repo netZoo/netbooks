@@ -137,10 +137,10 @@ policies set in December 2026):
   With `runserver=0`, the Data cell at the top of the notebook downloads
   the files from its folder.
 - `netzoo`: anyone can also download from `netZooR/tutorial_datasets/`,
-  `netZooR/example_datasets/`, `netZooR/unittest_datasets/EGRET/`,
-  `netZooR/colon_cancer_case_study/data/` and
-  `netZooPy/tutorial_datasets/coloncancer/`. Several notebooks show
-  figures from `netZooR/tutorial_datasets/`.
+  `netZooR/unittest_datasets/`, `netZooPy/tutorial_datasets/` and
+  `netZooPy/unittest_datasets/`, the data of the netZooR and netZooPy
+  vignettes and unit tests. No notebook reads from these folders: a
+  notebook's figures are in its own folder under `netbooks/`.
 - The older copies in `netbooks/` (`regPrior/`, `tissueeqtl/`, `bonobo/`,
   `cobrapy/`, `seahorse/`, `lungcancer/`, `luadsexdiffen/` and
   `tcganets/`) were deleted in December 2026. Their files are in the
