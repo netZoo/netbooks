@@ -130,7 +130,7 @@ files have to be public. Only what the tutorials use is public (bucket
 policies set in December 2026):
 
 - `netzoo`: `netbooks/netZooPy/<notebook>/` and
-  `netbooks/netZooR/<notebook>/` hold the data of the 20 tutorials
+  `netbooks/netZooR/<notebook>/` hold the data of the 22 tutorials
   marked Open data on the welcome page. They have the same layout as
   `/opt/data`, and a file that several notebooks read is copied into
   each of their folders. Anyone can download and list these folders.
