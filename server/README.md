@@ -20,6 +20,7 @@ Local-development users running netbooks via Vagrant should look at
 | `jupyterhub-backup.cron` | `/etc/cron.d/jupyterhub-backup` |
 | `le-restart-jupyterhub.sh` | `/etc/letsencrypt/renewal-hooks/deploy/restart-jupyterhub.sh` |
 | `journald-netbooks.conf` | `/etc/systemd/journald.conf.d/netbooks.conf` (2 GB cap on journal disk usage) |
+| `chrony.conf` | `/etc/chrony/chrony.conf` (time source of the server's clock, see [Clock](#clock)) |
 | `logrotate-jupyterhub` | `/etc/logrotate.d/jupyterhub` (rotates `/home/ubuntu/jupyterhub.log` weekly, `/var/log/jupyterhub-backup.log` monthly) |
 | `clean_stale_singleuser_dirs.sh` | `/usr/local/bin/clean_stale_singleuser_dirs.sh` (sweeps stale `/run/jupyter-*-singleuser` from old sessions; wired as `ExecStartPre=` on the systemd unit) |
 | `.netbooks_env.example` | template for `/home/ubuntu/.netbooks_env` (root:root 0400) |
@@ -176,6 +177,20 @@ rolling `latest.tgz`). Anything older than 30 days is pruned.
 
 To restore: `aws s3 cp s3://netzoo/netbooks/backups/latest.tgz -` and
 unpack into `/home/ubuntu/`.
+
+## Clock
+
+The server's outbound rule only allows ports 80 and 443, so chrony cannot
+reach Ubuntu's default NTP pools. By December 2026 the clock was 135 s
+fast. `chrony.conf` is Ubuntu 20.04's file plus the Amazon Time Sync
+Service at `169.254.169.123`, which the EC2 host serves and no outbound
+rule blocks.
+
+This chrony (3.5) reads its config only when it starts, and after a start
+it steps the clock if it is more than a second off. So `deploy.sh` does
+not restart it: it tells the running chronyd not to step and gives it the
+`server` lines, and the clock is corrected gradually, about 12 s for each
+second it is off. `chronyc tracking` shows what is left as "System time".
 
 ## TLS
 

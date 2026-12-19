@@ -33,6 +33,7 @@ clean_stale_singleuser_dirs.sh /usr/local/bin/clean_stale_singleuser_dirs.sh 755
 jupyterhub-backup.cron /etc/cron.d/jupyterhub-backup 644
 le-restart-jupyterhub.sh /etc/letsencrypt/renewal-hooks/deploy/restart-jupyterhub.sh 755
 journald-netbooks.conf /etc/systemd/journald.conf.d/netbooks.conf 644
+chrony.conf /etc/chrony/chrony.conf 644
 logrotate-jupyterhub /etc/logrotate.d/jupyterhub 644"
 
 files() {
@@ -97,6 +98,24 @@ if grep -qx /etc/systemd/system/jupyterhub.service <<<"$changed"; then
 fi
 if grep -qx /etc/systemd/journald.conf.d/netbooks.conf <<<"$changed"; then
   systemctl restart systemd-journald
+fi
+if grep -qx /etc/chrony/chrony.conf <<<"$changed"; then
+  # chronyd reads chrony.conf only when it starts, and after a start it steps
+  # the clock if it is more than 1 s off (makestep). So chrony is not
+  # restarted here. The running chronyd is told not to step, then given the
+  # server lines, and it slews the clock: about 12 s for each second it is off.
+  if chronyc makestep 1 0 >/dev/null 2>&1; then
+    echo "chrony is not restarted. Its running chronyd gets the server lines of chrony.conf:"
+    sed -n 's/^server[[:space:]][[:space:]]*//p' /etc/chrony/chrony.conf | while read -r src; do
+      # $src is split on purpose: the options of the server are separate words.
+      # shellcheck disable=SC2086
+      echo "  chronyc add server $src: $(chronyc add server $src 2>&1 </dev/null || true)"
+    done
+    echo "It corrects the clock gradually, with no jump. What is left shows as System time in: chronyc tracking"
+    echo "Other changes in chrony.conf wait for the next start of chrony."
+  else
+    echo "chronyd is not running. It reads the new chrony.conf when it starts."
+  fi
 fi
 if grep -qxE '/home/ubuntu/jupyterhub_config.py|/etc/systemd/system/jupyterhub.service' <<<"$changed"; then
   echo "The hub's config changed. It takes effect after: sudo systemctl restart jupyterhub"
