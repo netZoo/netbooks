@@ -1,13 +1,3 @@
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-M9P35S2Z8L"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-M9P35S2Z8L');
-</script>
-
 {% macro modal(title, btn_label=None, btn_class="btn-primary") %}
 {% set key = title.replace(' ', '-').lower() %}
 {% set btn_label = btn_label or title %}
@@ -40,6 +30,51 @@
     <title>{% block title %}JupyterHub{% endblock %}</title>
     <meta http-equiv="X-UA-Compatible" content="chrome=1">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-M9P35S2Z8L"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      // The page address is sent without the user name and without the query string,
+      // which can hold a user name and the sign-in code. Two things are kept from the
+      // query string: campaign tags (utm_*) and the page asked for at sign-in (next).
+      (function () {
+        function cleanPath(path) {
+          return path.replace(/^((?:\/hub)?\/(?:user|spawn|spawn-pending))\/[^\/]+/, '$1/-');
+        }
+        function cleanQuery(query) {
+          var kept = [];
+          var parts = (query || '').replace(/^\?/, '').split('&');
+          for (var i = 0; i < parts.length; i++) {
+            if (/^utm_/i.test(parts[i])) {
+              kept.push(parts[i]);
+            } else if (parts[i].indexOf('next=') === 0) {
+              var next = '';
+              try { next = decodeURIComponent(parts[i].slice(5)); } catch (e) { next = ''; }
+              next = next.split('?')[0].split('#')[0];
+              if (/^\/[^\/]/.test(next)) {
+                kept.push('next=' + encodeURIComponent(cleanPath(next)));
+              }
+            }
+          }
+          return kept.length ? '?' + kept.join('&') : '';
+        }
+        function cleanAddress(address) {
+          var site = window.location.origin;
+          if (address.indexOf(site + '/') !== 0) { return address; }
+          var rest = address.slice(site.length).split('#')[0];
+          var q = rest.indexOf('?');
+          return site + cleanPath(q < 0 ? rest : rest.slice(0, q)) + cleanQuery(q < 0 ? '' : rest.slice(q));
+        }
+        var page = { page_location: cleanAddress(window.location.href) };
+        if (document.referrer) { page.page_referrer = cleanAddress(document.referrer); }
+        gtag('set', page);
+        gtag('config', 'G-M9P35S2Z8L', page);
+      })();
+    </script>
 
     {% block stylesheet %}
     <link rel="stylesheet" href="{{ static_url("css/style.min.css") }}" type="text/css"/>
