@@ -19,6 +19,7 @@ dependencies:
   - r-matrix
   - r-gplots
   - r-visnetwork
+  - r-httr
   - bioconductor-limma
   - bioconductor-summarizedexperiment
   - bioconductor-recount
